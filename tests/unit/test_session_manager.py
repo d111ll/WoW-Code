@@ -4,12 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from kama_claude.core.bus.envelope import HandlerError
-from kama_claude.core.events.bus import EventBus
-from kama_claude.core.runner import RunOutcome
-from kama_claude.core.session.manager import SESSION_CLOSED, SESSION_NOT_FOUND, SessionManager
-from kama_claude.core.session.model import Session
-from kama_claude.core.session.store import SessionStore
+from wow_code.core.bus.envelope import HandlerError
+from wow_code.core.events.bus import EventBus
+from wow_code.core.runner import RunOutcome
+from wow_code.core.session.manager import SESSION_CLOSED, SESSION_NOT_FOUND, SessionManager
+from wow_code.core.session.model import Session
+from wow_code.core.session.store import SessionStore
 
 
 class _Runner:
@@ -73,7 +73,7 @@ async def test_send_message_chat_enters_waiting_and_writes_thread(tmp_path: Path
 
 
 # 功能：验证 one_shot session 在单次消息完成后自动 closed
-# 设计：复用 mock runner 的成功路径，聚焦 mode 对最终状态的影响，保证 kama run 的统一路径正确
+# 设计：复用 mock runner 的成功路径，聚焦 mode 对最终状态的影响，保证 wow run 的统一路径正确
 async def test_one_shot_auto_closes(tmp_path: Path) -> None:
     store = SessionStore(tmp_path)
     manager = SessionManager(store, lambda: _Runner(), EventBus())  # type: ignore[arg-type]
@@ -140,7 +140,7 @@ async def test_skill_renders_arguments_into_system_prompt(tmp_path: Path) -> Non
 # 功能：验证手动 compact 支持空历史早退保护、延迟加载 provider_factory 并发布 ContextCompactedEvent
 # 设计：先对空会话调用 compact 断言报错，再写入消息并用 provider_factory 压缩，断言发出事件且写入 summary 文件
 async def test_manual_compact_empty_guard_lazy_provider_and_event(tmp_path: Path) -> None:
-    from kama_claude.core.llm.types import LlmResponse, UsageStats
+    from wow_code.core.llm.types import LlmResponse, UsageStats
 
     class _FakeProvider:
         # 返回固定摘要用于测试手动压缩
@@ -305,10 +305,10 @@ async def test_cancel_run_interrupts_active_run_and_restores_waiting_state(tmp_p
 async def test_runner_cancellation_cascades_to_background_subagents(tmp_path: Path) -> None:
     import asyncio
 
-    from kama_claude.core.config import KamaConfig
-    from kama_claude.core.context import ExecutionContext
-    from kama_claude.core.llm.types import LlmResponse
-    from kama_claude.core.runner import AgentRunner
+    from wow_code.core.config import WowConfig
+    from wow_code.core.context import ExecutionContext
+    from wow_code.core.llm.types import LlmResponse
+    from wow_code.core.runner import AgentRunner
 
     entered = asyncio.Event()
 
@@ -333,7 +333,7 @@ async def test_runner_cancellation_cascades_to_background_subagents(tmp_path: Pa
         await asyncio.sleep(60)
 
     runner = AgentRunner(
-        KamaConfig(),
+        WowConfig(),
         provider=_HangingProvider(),  # type: ignore[arg-type]
         runs_dir=tmp_path,
     )

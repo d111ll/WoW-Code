@@ -4,16 +4,16 @@ from pathlib import Path
 
 import pytest
 
-from kama_claude.core.bus.envelope import HandlerError
-from kama_claude.core.checkpoint import CheckpointStore
-from kama_claude.core.config import KamaConfig
-from kama_claude.core.events.bus import EventBus
-from kama_claude.core.llm.types import LlmResponse, ToolCallBlock
-from kama_claude.core.runner import AgentRunner
-from kama_claude.core.session.manager import SessionManager
-from kama_claude.core.session.store import SessionStore
-from kama_claude.core.tools.builtin.edit_file import EditFileTool
-from kama_claude.core.tools.builtin.write_file import WriteFileTool
+from wow_code.core.bus.envelope import HandlerError
+from wow_code.core.checkpoint import CheckpointStore
+from wow_code.core.config import WowConfig
+from wow_code.core.events.bus import EventBus
+from wow_code.core.llm.types import LlmResponse, ToolCallBlock
+from wow_code.core.runner import AgentRunner
+from wow_code.core.session.manager import SessionManager
+from wow_code.core.session.store import SessionStore
+from wow_code.core.tools.builtin.edit_file import EditFileTool
+from wow_code.core.tools.builtin.write_file import WriteFileTool
 
 
 # 功能：验证多轮检查点按倒序合并回滚：恢复多次修改的旧文件、删除新建文件并精准还原跨压缩的对话历史
@@ -222,7 +222,7 @@ async def test_session_manager_auto_checkpoints_and_rewinds_end_to_end(
 
     bus.subscribe(collect)
     store = SessionStore(tmp_path / "sessions")
-    cfg = KamaConfig()
+    cfg = WowConfig()
     mgr = SessionManager(
         store,
         lambda: AgentRunner(cfg, bus=bus, provider=_EditProvider(), runs_dir=tmp_path / "runs"),

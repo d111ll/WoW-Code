@@ -4,10 +4,10 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
-from kama_claude.core.compact.compactor import Compactor
-from kama_claude.core.context import ExecutionContext
-from kama_claude.core.events.bus import EventBus
-from kama_claude.core.llm.types import LlmResponse, UsageStats
+from wow_code.core.compact.compactor import Compactor
+from wow_code.core.context import ExecutionContext
+from wow_code.core.events.bus import EventBus
+from wow_code.core.llm.types import LlmResponse, UsageStats
 
 
 # 构造返回固定摘要文本的 stub provider

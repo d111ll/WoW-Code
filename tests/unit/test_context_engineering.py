@@ -7,19 +7,19 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from kama_claude.core.compact.budget import mask_old_observations
-from kama_claude.core.config import KamaConfig, get_config
-from kama_claude.core.context import ExecutionContext
-from kama_claude.core.events.bus import EventBus
-from kama_claude.core.llm.provider import AnthropicProvider, _apply_sliding_cache_control
-from kama_claude.core.llm.types import LlmResponse, ToolCallBlock, UsageStats
-from kama_claude.core.loop import AgentLoop
-from kama_claude.core.permissions.policy import PermissionDecision, evaluate
-from kama_claude.core.runner import AgentRunner
-from kama_claude.core.skills.loader import SkillLoader
-from kama_claude.core.tools.base import BaseTool, ToolResult
-from kama_claude.core.tools.builtin.load_skill import LoadSkillTool
-from kama_claude.core.tools.registry import ToolRegistry
+from wow_code.core.compact.budget import mask_old_observations
+from wow_code.core.config import WowConfig, get_config
+from wow_code.core.context import ExecutionContext
+from wow_code.core.events.bus import EventBus
+from wow_code.core.llm.provider import AnthropicProvider, _apply_sliding_cache_control
+from wow_code.core.llm.types import LlmResponse, ToolCallBlock, UsageStats
+from wow_code.core.loop import AgentLoop
+from wow_code.core.permissions.policy import PermissionDecision, evaluate
+from wow_code.core.runner import AgentRunner
+from wow_code.core.skills.loader import SkillLoader
+from wow_code.core.tools.base import BaseTool, ToolResult
+from wow_code.core.tools.builtin.load_skill import LoadSkillTool
+from wow_code.core.tools.registry import ToolRegistry
 
 # --- helpers -----------------------------------------------------------------
 
@@ -392,7 +392,7 @@ async def test_load_skill_tool_and_progressive_disclosure_index(
             return LlmResponse(stop_reason="end_turn", text="done")
 
     monkeypatch.chdir(tmp_path)
-    runner = AgentRunner(KamaConfig(), provider=_InspectProvider(), runs_dir=tmp_path / "runs")
+    runner = AgentRunner(WowConfig(), provider=_InspectProvider(), runs_dir=tmp_path / "runs")
     await runner.run("hello")
     assert "load_skill" in captured_tools
     assert "## Available Skills" in captured_system[0]
@@ -404,32 +404,32 @@ def test_compaction_mask_config_toml_and_env(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    toml_path = tmp_path / "kama.toml"
+    toml_path = tmp_path / "wow.toml"
     toml_path.write_text(
         "[compaction]\nmask_keep_recent = 4\nmask_threshold = 2000\n",
         encoding="utf-8",
     )
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("KAMA_CONFIG", str(toml_path))
-    monkeypatch.delenv("KAMA_COMPACT_MASK_KEEP_RECENT", raising=False)
-    monkeypatch.delenv("KAMA_COMPACT_MASK_THRESHOLD", raising=False)
+    monkeypatch.setenv("WOW_CONFIG", str(toml_path))
+    monkeypatch.delenv("WOW_COMPACT_MASK_KEEP_RECENT", raising=False)
+    monkeypatch.delenv("WOW_COMPACT_MASK_THRESHOLD", raising=False)
 
     cfg = get_config()
     assert cfg.compaction.mask_keep_recent == 4
     assert cfg.compaction.mask_threshold == 2000
 
-    monkeypatch.setenv("KAMA_COMPACT_MASK_KEEP_RECENT", "0")
-    monkeypatch.setenv("KAMA_COMPACT_MASK_THRESHOLD", "900")
+    monkeypatch.setenv("WOW_COMPACT_MASK_KEEP_RECENT", "0")
+    monkeypatch.setenv("WOW_COMPACT_MASK_THRESHOLD", "900")
     cfg2 = get_config()
     assert cfg2.compaction.mask_keep_recent == 0
     assert cfg2.compaction.mask_threshold == 900
 
-    monkeypatch.setenv("KAMA_COMPACT_MASK_KEEP_RECENT", "-1")
+    monkeypatch.setenv("WOW_COMPACT_MASK_KEEP_RECENT", "-1")
     with pytest.raises(SystemExit):
         get_config()
 
-    monkeypatch.setenv("KAMA_COMPACT_MASK_KEEP_RECENT", "2")
-    monkeypatch.setenv("KAMA_COMPACT_MASK_THRESHOLD", "0")
+    monkeypatch.setenv("WOW_COMPACT_MASK_KEEP_RECENT", "2")
+    monkeypatch.setenv("WOW_COMPACT_MASK_THRESHOLD", "0")
     with pytest.raises(SystemExit):
         get_config()
 
@@ -440,7 +440,7 @@ async def test_skill_loader_symlink_guard_frontmatter_override_and_whitelist(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    skills_dir = tmp_path / ".kama" / "skills"
+    skills_dir = tmp_path / ".wow" / "skills"
     skills_dir.mkdir(parents=True)
     # 1. 本地不同文件名但 frontmatter name: review 覆盖内建 review
     (skills_dir / "my_custom_review.md").write_text(
@@ -508,7 +508,7 @@ async def test_skill_loader_symlink_guard_frontmatter_override_and_whitelist(
             captured_sys.append(system or "")
             return LlmResponse(stop_reason="end_turn", text="ok")
 
-    runner = AgentRunner(KamaConfig(), provider=_CapProvider(), runs_dir=tmp_path / "runs")
+    runner = AgentRunner(WowConfig(), provider=_CapProvider(), runs_dir=tmp_path / "runs")
     await runner.run_and_capture("read only", tool_whitelist=["read_file"])
     assert "## Available Skills" not in captured_sys[0]
 
@@ -516,7 +516,7 @@ async def test_skill_loader_symlink_guard_frontmatter_override_and_whitelist(
 # 功能：验证 AgentLoop 触发自动压缩后重置 masked_upto_idx，不会错误遮蔽压缩后的新 tool_result
 # 设计：先跑满批处理触发旧观察遮蔽，再在下一步触发自动压缩，随后紧跟一次新工具调用，断言压缩后新结果未被残留游标误遮蔽
 async def test_agent_loop_resets_mask_cursor_after_auto_compaction(tmp_path: Path) -> None:
-    from kama_claude.core.compact.compactor import Compactor
+    from wow_code.core.compact.compactor import Compactor
 
     seen_after_compact: list[list[dict[str, object]]] = []
     compacted_once = False

@@ -5,8 +5,8 @@ import json
 from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 
-from kama_claude.core.bus.events import RunStartedEvent, StepStartedEvent
-from kama_claude.core.transport.ipc_broadcaster import IpcEventBroadcaster
+from wow_code.core.bus.events import RunStartedEvent, StepStartedEvent
+from wow_code.core.transport.ipc_broadcaster import IpcEventBroadcaster
 
 
 def _make_writer(*, drain_raises: Exception | None = None) -> asyncio.StreamWriter:
@@ -155,7 +155,7 @@ async def test_slow_client_does_not_block_fast_client_or_handle() -> None:
 # 功能：验证 write_frame 通过单连接写锁串行化同一 StreamWriter 上的并发 write+drain
 # 设计：并发触发两个 write_frame，在 drain 中检测最大并发深度，断言绝不超过 1
 async def test_write_frame_serializes_concurrent_writes_on_same_writer() -> None:
-    from kama_claude.core.transport._writer_lock import write_frame
+    from wow_code.core.transport._writer_lock import write_frame
 
     active = 0
     max_active = 0
@@ -204,7 +204,7 @@ async def test_queue_full_drops_oldest_without_blocking() -> None:
 # 功能：验证队满时高频 llm.token 优先丢弃自身，不会挤掉已在队列中的 permission.requested 等关键控制面事件
 # 设计：queue_maxsize=2 且首条控制面事件阻塞在 drain 后入队第二条控制面事件，随后推入多条 llm.token，放行后断言关键事件完整送达
 async def test_queue_full_drops_incoming_token_and_preserves_control_events() -> None:
-    from kama_claude.core.bus.events import LlmTokenEvent, PermissionRequestedEvent
+    from wow_code.core.bus.events import LlmTokenEvent, PermissionRequestedEvent
 
     first_started = asyncio.Event()
     release = asyncio.Event()

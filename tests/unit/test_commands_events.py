@@ -3,8 +3,8 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from kama_claude.core.bus.commands import PingCommand, PongResult
-from kama_claude.core.bus.events import CoreStartedEvent
+from wow_code.core.bus.commands import PingCommand, PongResult
+from wow_code.core.bus.events import CoreStartedEvent
 
 
 # 功能：验证 PingCommand 序列化后再反序列化，client 和 type 字段完整保留
@@ -53,7 +53,7 @@ def test_core_started_event_roundtrip() -> None:
 def test_cancel_list_resume_commands_roundtrip() -> None:
     from pydantic import TypeAdapter
 
-    from kama_claude.core.bus.commands import (
+    from wow_code.core.bus.commands import (
         Command,
         RunCancelCommand,
         SessionListCommand,

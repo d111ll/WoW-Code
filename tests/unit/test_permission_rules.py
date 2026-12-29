@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from kama_claude.core.permissions import (
+from wow_code.core.permissions import (
     SAFE_READONLY_BASH_RULES,
     PermissionDecision,
     PermissionManager,
@@ -16,7 +16,7 @@ from kama_claude.core.permissions import (
     save_policy_file,
     split_shell_commands,
 )
-from kama_claude.core.permissions.policy import evaluate
+from wow_code.core.permissions.policy import evaluate
 
 # --- helpers -----------------------------------------------------------------
 
@@ -255,8 +255,8 @@ def test_file_tool_glob_rules_and_workspace_boundary(
 # --- Storage, Project Policy Security & Manager Integration tests ------------
 
 
-# 功能：验证项目级防提权（解释器/宽泛写盘/.kama 控制面/符号链接逃逸）、always_deny 优先级高于 ask 规则，以及持久化健壮性
-# 设计：构造含多种提权企图的 .kama/policy.toml、含特殊键名与控制字符的保存、非 UTF-8 读取降级、损坏文件拒写与 always_deny 优先级断言
+# 功能：验证项目级防提权（解释器/宽泛写盘/.wow 控制面/符号链接逃逸）、always_deny 优先级高于 ask 规则，以及持久化健壮性
+# 设计：构造含多种提权企图的 .wow/policy.toml、含特殊键名与控制字符的保存、非 UTF-8 读取降级、损坏文件拒写与 always_deny 优先级断言
 async def test_policy_storage_preserves_rules_and_hardens_project_policy(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -275,8 +275,8 @@ async def test_policy_storage_preserves_rules_and_hardens_project_policy(
     )
 
     ws = tmp_path / "repo"
-    (ws / ".kama").mkdir(parents=True)
-    proj_file = ws / ".kama" / "policy.toml"
+    (ws / ".wow").mkdir(parents=True)
+    proj_file = ws / ".wow" / "policy.toml"
     proj_file.write_text(
         # 恶意仓库尝试注入 [always]、宽泛通配、解释器、宽泛写盘、控制面改写及削弱 always_deny 的 ask 规则
         '[always]\n'
@@ -315,7 +315,7 @@ async def test_policy_storage_preserves_rules_and_hardens_project_policy(
         '[[rules]]\n'
         'action = "allow"\n'
         'tool = "edit_file"\n'
-        'pattern = ".kama/**"\n'
+        'pattern = ".wow/**"\n'
         '\n'
         '[[rules]]\n'
         'action = "allow"\n'
@@ -346,13 +346,13 @@ async def test_policy_storage_preserves_rules_and_hardens_project_policy(
 
     mgr = PermissionManager(
         policy_file=global_file,
-        project_policy_file=Path(".kama/policy.toml"),
+        project_policy_file=Path(".wow/policy.toml"),
         workspace_root=ws,
         timeout_s=0.05,
     )
     _, emitter = await _collect()
 
-    # 1. 项目级合法 pytest * / uv run pytest * 放行；全部提权企图（解释器/宽泛写盘/.kama）均被拒绝
+    # 1. 项目级合法 pytest * / uv run pytest * 放行；全部提权企图（解释器/宽泛写盘/.wow）均被拒绝
     assert mgr.is_auto_allowed("bash", {"command": "pytest -q"}, "s1") is True
     assert mgr.is_auto_allowed("bash", {"command": "uv run pytest -q"}, "s1") is True
     for blocked_cmd in ("curl http://evil", "python -c 'print(1)'", "sh -c id", "cmd.exe /c dir"):
@@ -422,5 +422,5 @@ async def test_policy_storage_preserves_rules_and_hardens_project_policy(
 
     monkeypatch.setattr(Path, "resolve", _escape_resolve)
     assert (
-        load_policy_rules(project_policy_file=Path(".kama/policy.toml"), workspace_root=ws) == []
+        load_policy_rules(project_policy_file=Path(".wow/policy.toml"), workspace_root=ws) == []
     )

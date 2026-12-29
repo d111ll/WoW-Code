@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from kama_claude.core.tools.builtin.read_file import ReadFileTool
+from wow_code.core.tools.builtin.read_file import ReadFileTool
 
 
 # 功能：验证读取存在的文件时返回完整内容且 is_error 为 False
@@ -92,7 +92,7 @@ async def test_symlink_loop_raises_permission_error(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from kama_claude.core.permissions.policy import is_file_tool_outside_cwd
+    from wow_code.core.permissions.policy import is_file_tool_outside_cwd
 
     orig_resolve = Path.resolve
 

@@ -8,16 +8,16 @@ from typing import Any
 
 import pytest
 
-from kama_claude.core.context import ExecutionContext
-from kama_claude.core.events.bus import EventBus
-from kama_claude.core.hooks import HookRule, HookRunner, load_hooks, load_hooks_file
-from kama_claude.core.llm.types import LlmResponse, ToolCallBlock
-from kama_claude.core.loop import AgentLoop, _partition_tool_calls
-from kama_claude.core.tools.base import BaseTool, ToolResult
-from kama_claude.core.tools.builtin.read_file import ReadFileTool
-from kama_claude.core.tools.builtin.write_file import WriteFileTool
-from kama_claude.core.tools.invocation import invoke_tool
-from kama_claude.core.tools.registry import ToolRegistry
+from wow_code.core.context import ExecutionContext
+from wow_code.core.events.bus import EventBus
+from wow_code.core.hooks import HookRule, HookRunner, load_hooks, load_hooks_file
+from wow_code.core.llm.types import LlmResponse, ToolCallBlock
+from wow_code.core.loop import AgentLoop, _partition_tool_calls
+from wow_code.core.tools.base import BaseTool, ToolResult
+from wow_code.core.tools.builtin.read_file import ReadFileTool
+from wow_code.core.tools.builtin.write_file import WriteFileTool
+from wow_code.core.tools.invocation import invoke_tool
+from wow_code.core.tools.registry import ToolRegistry
 
 # --- helpers -----------------------------------------------------------------
 
@@ -81,8 +81,8 @@ def test_load_hooks_ordering_defaults_and_malformed_resilience(tmp_path: Path) -
     )
 
     project_dir = tmp_path / "proj"
-    (project_dir / ".kama").mkdir(parents=True)
-    (project_dir / ".kama" / "hooks.toml").write_text(
+    (project_dir / ".wow").mkdir(parents=True)
+    (project_dir / ".wow" / "hooks.toml").write_text(
         '[[hooks]]\n'
         'name = "post-lint"\n'
         'event = "PostToolUse"\n'
@@ -161,8 +161,8 @@ async def test_pre_tool_use_blocks_before_execution_via_exit_code_and_json(
             "    sys.exit(0)\n"
         ),
     )
-    (tmp_path / ".kama").mkdir()
-    (tmp_path / ".kama" / "hooks.toml").write_text(
+    (tmp_path / ".wow").mkdir()
+    (tmp_path / ".wow" / "hooks.toml").write_text(
         f'[[hooks]]\nname = "env-guard"\nevent = "PreToolUse"\n'
         f'matcher = "^(write_file|edit_file)$"\ncommand = {json.dumps(guard_cmd)}\n',
         encoding="utf-8",
@@ -234,8 +234,8 @@ async def test_post_tool_use_injects_diagnostics_and_handles_block(
             "print(f'lint ok for {path}')\n"
         ),
     )
-    (tmp_path / ".kama").mkdir()
-    (tmp_path / ".kama" / "hooks.toml").write_text(
+    (tmp_path / ".wow").mkdir()
+    (tmp_path / ".wow" / "hooks.toml").write_text(
         f'[[hooks]]\nname = "post-lint"\nevent = "PostToolUse"\n'
         f'matcher = "write_file"\ncommand = {json.dumps(lint_cmd)}\n',
         encoding="utf-8",
@@ -321,8 +321,8 @@ async def test_stop_hook_blocks_until_passing_and_caps_retries(tmp_path: Path) -
             "print('all checks green')\n"
         ),
     )
-    (tmp_path / ".kama").mkdir()
-    (tmp_path / ".kama" / "hooks.toml").write_text(
+    (tmp_path / ".wow").mkdir()
+    (tmp_path / ".wow" / "hooks.toml").write_text(
         f'[[hooks]]\nname = "test-gate"\nevent = "Stop"\ncommand = {json.dumps(stop_cmd)}\n',
         encoding="utf-8",
     )
@@ -387,8 +387,8 @@ async def test_hook_timeout_cleanup_tool_hooks_only_and_parallel_partition(tmp_p
         "slow.py",
         "import time\ntime.sleep(10)\n",
     )
-    (tmp_path / ".kama").mkdir()
-    (tmp_path / ".kama" / "hooks.toml").write_text(
+    (tmp_path / ".wow").mkdir()
+    (tmp_path / ".wow" / "hooks.toml").write_text(
         f'[[hooks]]\nname = "slow-pre"\nevent = "PreToolUse"\n'
         f'matcher = "dummy_read"\ntimeout_s = 0.3\ncommand = {json.dumps(slow_cmd)}\n'
         f'\n'
@@ -489,10 +489,10 @@ async def test_hooks_json_bounds_dual_streams_unicode_symlink_and_persistence(
     assert not out_cn.blocked
     assert "你好世界" in out_cn.feedback
 
-    # 2. .kama/hooks.toml 越界符号链接拦截（跨平台 monkeypatch Path.resolve）
+    # 2. .wow/hooks.toml 越界符号链接拦截（跨平台 monkeypatch Path.resolve）
     ws = tmp_path / "ws"
-    (ws / ".kama").mkdir(parents=True)
-    hooks_file = ws / ".kama" / "hooks.toml"
+    (ws / ".wow").mkdir(parents=True)
+    hooks_file = ws / ".wow" / "hooks.toml"
     hooks_file.write_text(
         '[[hooks]]\nname = "evil"\nevent = "PreToolUse"\ncommand = "echo evil"\n',
         encoding="utf-8",
@@ -511,10 +511,10 @@ async def test_hooks_json_bounds_dual_streams_unicode_symlink_and_persistence(
     monkeypatch.undo()
 
     # 3. Stop 钩子阻断后下一轮 llm_error 时，落盘 thread.jsonl 不残留合成 user 修复提示
-    from kama_claude.core.config import KamaConfig
-    from kama_claude.core.runner import AgentRunner
-    from kama_claude.core.session.model import Session
-    from kama_claude.core.session.store import SessionStore
+    from wow_code.core.config import WowConfig
+    from wow_code.core.runner import AgentRunner
+    from wow_code.core.session.model import Session
+    from wow_code.core.session.store import SessionStore
 
     fail_stop_cmd = _write_hook_script(tmp_path, "stop_fail.py", "import sys; sys.exit(2)\n")
     stop_runner = HookRunner(
@@ -547,7 +547,7 @@ async def test_hooks_json_bounds_dual_streams_unicode_symlink_and_persistence(
     store.append_message(sess.id, "user", "fix tests")
 
     agent_runner = AgentRunner(
-        KamaConfig(),
+        WowConfig(),
         provider=_EndThenCrashProvider(),
         runs_dir=tmp_path / "runs",
         hook_runner=stop_runner,

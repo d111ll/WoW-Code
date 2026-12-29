@@ -9,10 +9,10 @@ from typing import Any
 
 import pytest
 
-from kama_claude.cli.commands.eval_cmd import cmd_eval, cmd_replay
-from kama_claude.core.config import KamaConfig
-from kama_claude.core.context import ExecutionContext
-from kama_claude.core.eval import (
+from wow_code.cli.commands.eval_cmd import cmd_eval, cmd_replay
+from wow_code.core.config import WowConfig
+from wow_code.core.context import ExecutionContext
+from wow_code.core.eval import (
     EvalHarness,
     EvalTask,
     EvalVariant,
@@ -30,17 +30,17 @@ from kama_claude.core.eval import (
     render_comparison_markdown,
     replay_run,
 )
-from kama_claude.core.eval.harness import _ascii_bar, _materialize_workspace
-from kama_claude.core.eval.tasks import _run_with_module
-from kama_claude.core.events.bus import EventBus
-from kama_claude.core.llm.types import LlmResponse, ToolCallBlock, UsageStats
-from kama_claude.core.loop import AgentLoop
-from kama_claude.core.tools.base import BaseTool, ToolResult
-from kama_claude.core.tools.invocation import invoke_tool
-from kama_claude.core.tools.registry import ToolRegistry
-from kama_claude.core.trace.provider import TracingProvider
-from kama_claude.core.trace.record import TraceRecord
-from kama_claude.core.trace.writer import TraceWriter
+from wow_code.core.eval.harness import _ascii_bar, _materialize_workspace
+from wow_code.core.eval.tasks import _run_with_module
+from wow_code.core.events.bus import EventBus
+from wow_code.core.llm.types import LlmResponse, ToolCallBlock, UsageStats
+from wow_code.core.loop import AgentLoop
+from wow_code.core.tools.base import BaseTool, ToolResult
+from wow_code.core.tools.invocation import invoke_tool
+from wow_code.core.tools.registry import ToolRegistry
+from wow_code.core.trace.provider import TracingProvider
+from wow_code.core.trace.record import TraceRecord
+from wow_code.core.trace.writer import TraceWriter
 
 
 # 模拟一个支持思考块和工具调用的假 LLMProvider，用于录制真实 Trace 文件
@@ -144,7 +144,7 @@ async def test_record_then_deterministic_replay_end_to_end(tmp_path: Path) -> No
     loop = AgentLoop(traced, reg, bus, mask_keep_recent=0)
     await loop.run(ctx)
     # 模拟 RunFinishedEvent（与 Runner 对齐）
-    from kama_claude.core.bus.events import RunFinishedEvent, RunStartedEvent
+    from wow_code.core.bus.events import RunFinishedEvent, RunStartedEvent
 
     await bus.publish(RunStartedEvent(run_id=ctx.run_id, goal=ctx.goal, ts="2026-01-01T00:00:00Z"))
     await bus.publish(
@@ -325,7 +325,7 @@ async def test_eval_harness_24_tasks_ab_comparison_and_markdown_report() -> None
     assert set(base.by_category.keys()) == {"bugfix", "feature", "refactor", "multi_file"}
 
     md = render_comparison_markdown(report)
-    assert "# KamaClaude Eval Report" in md
+    assert "# WoW-Code Eval Report" in md
     assert "`baseline_no_mask`" in md
     assert "`obs_mask_optimized`" in md
     assert "Breakdown by Category" in md
@@ -396,7 +396,7 @@ def test_cli_cmd_replay_and_cmd_eval(tmp_path: Path, capsys: pytest.CaptureFixtu
         encoding="utf-8",
     )
 
-    cfg = KamaConfig()
+    cfg = WowConfig()
     cmd_replay("cli-run-1", cfg, trace_file=str(trace_file), strict=True, json_output=True)
     replay_out = json.loads(capsys.readouterr().out)
     assert replay_out["matched"] is True

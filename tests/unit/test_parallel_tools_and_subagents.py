@@ -8,17 +8,17 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
-from kama_claude.core.bus.events import SubagentFinishedEvent
-from kama_claude.core.context import ExecutionContext
-from kama_claude.core.events.bus import EventBus
-from kama_claude.core.llm.types import LlmResponse, ToolCallBlock, UsageStats
-from kama_claude.core.loop import AgentLoop, _partition_tool_calls
-from kama_claude.core.permissions.policy import PermissionDecision, evaluate
-from kama_claude.core.subagent.registry import BackgroundTaskRegistry
-from kama_claude.core.subagent.tool import SpawnAgentTool, WaitAgentsTool
-from kama_claude.core.tools.base import BaseTool, ToolResult
-from kama_claude.core.tools.builtin.read_file import ReadFileTool
-from kama_claude.core.tools.registry import ToolRegistry
+from wow_code.core.bus.events import SubagentFinishedEvent
+from wow_code.core.context import ExecutionContext
+from wow_code.core.events.bus import EventBus
+from wow_code.core.llm.types import LlmResponse, ToolCallBlock, UsageStats
+from wow_code.core.loop import AgentLoop, _partition_tool_calls
+from wow_code.core.permissions.policy import PermissionDecision, evaluate
+from wow_code.core.subagent.registry import BackgroundTaskRegistry
+from wow_code.core.subagent.tool import SpawnAgentTool, WaitAgentsTool
+from wow_code.core.tools.base import BaseTool, ToolResult
+from wow_code.core.tools.builtin.read_file import ReadFileTool
+from wow_code.core.tools.registry import ToolRegistry
 
 # --- helpers -----------------------------------------------------------------
 
@@ -288,7 +288,7 @@ async def test_wait_agents_tool_modes_timeout_and_validation() -> None:
     assert bad_unknown.is_error and bad_unknown.error_type == "not_found"
 
     # 1b. 通过 invoke_tool 调用 wait_agents：外层小 timeout 不得提前截断内部 timeout_s，且 bool 报 schema_error
-    from kama_claude.core.tools.invocation import invoke_tool
+    from wow_code.core.tools.invocation import invoke_tool
 
     reg_wait = ToolRegistry()
     reg_wait.register(tool)
@@ -360,9 +360,9 @@ async def test_wait_agents_tool_modes_timeout_and_validation() -> None:
 # 功能：验证启用 PermissionManager 且只读工具策略为 ASK 时，同批调用串行执行使第 1 次 always_allow 惠及后续调用
 # 设计：配置 slow_read 为 ASK，单步下发 3 次 slow_read，首弹窗回复 always_allow，断言仅弹出 1 次审批请求而非 3 次
 async def test_parallel_partition_serializes_ask_tools_so_always_allow_reuses() -> None:
-    from kama_claude.core.bus.events import PermissionRequestedEvent
-    from kama_claude.core.permissions.manager import PermissionManager
-    from kama_claude.core.permissions.policy import ToolPolicy
+    from wow_code.core.bus.events import PermissionRequestedEvent
+    from wow_code.core.permissions.manager import PermissionManager
+    from wow_code.core.permissions.policy import ToolPolicy
 
     read_tool = _SlowReadTool()
     reg = ToolRegistry()
@@ -457,7 +457,7 @@ async def test_subagent_inherits_context_mcp_tools_compactor_and_finish_event(
             return LlmResponse(stop_reason="end_turn", text="child finished cleanly")
 
     # 在临时项目写入带 allowed_tools 过滤的自定义角色，验证仅允许的 MCP 工具被注入
-    agents_dir = tmp_path / ".kama" / "agents"
+    agents_dir = tmp_path / ".wow" / "agents"
     agents_dir.mkdir(parents=True)
     (agents_dir / "mcp_reader.toml").write_text(
         '[agent]\n'

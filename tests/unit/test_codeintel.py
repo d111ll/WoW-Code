@@ -8,9 +8,9 @@ from typing import Any
 
 import pytest
 
-from kama_claude.core.acp.protocol import classify_tool_kind
-from kama_claude.core.agents.loader import AgentProfile
-from kama_claude.core.codeintel import (
+from wow_code.core.acp.protocol import classify_tool_kind
+from wow_code.core.agents.loader import AgentProfile
+from wow_code.core.codeintel import (
     CodeIntelManager,
     FindReferencesTool,
     GetDiagnosticsTool,
@@ -25,14 +25,14 @@ from kama_claude.core.codeintel import (
     uri_to_path,
     utf16_to_char_col,
 )
-from kama_claude.core.config import KamaConfig, LspConfig, LspServerConfig, get_config
-from kama_claude.core.events.bus import EventBus
-from kama_claude.core.llm.types import LlmResponse, UsageStats
-from kama_claude.core.permissions.policy import PermissionDecision, evaluate
-from kama_claude.core.runner import AgentRunner
-from kama_claude.core.subagent.registry import BackgroundTaskRegistry
-from kama_claude.core.subagent.tool import SpawnAgentTool
-from kama_claude.core.tools.builtin.edit_file import EditFileTool
+from wow_code.core.config import LspConfig, LspServerConfig, WowConfig, get_config
+from wow_code.core.events.bus import EventBus
+from wow_code.core.llm.types import LlmResponse, UsageStats
+from wow_code.core.permissions.policy import PermissionDecision, evaluate
+from wow_code.core.runner import AgentRunner
+from wow_code.core.subagent.registry import BackgroundTaskRegistry
+from wow_code.core.subagent.tool import SpawnAgentTool
+from wow_code.core.tools.builtin.edit_file import EditFileTool
 
 # 构造真实的 stdio LSP 3.17 测试语言服务器脚本（支持 push/pull 诊断、定义/引用、反向请求与可控崩溃）
 _FAKE_LSP_SCRIPT = textwrap.dedent(
@@ -585,18 +585,18 @@ async def test_codeintel_security_permissions_and_acp(tmp_path: Path) -> None:
     assert classify_tool_kind("repo_map") == "search"
 
 
-# 功能：验证 [lsp] 配置解析、环境变量覆盖及项目级 .kama/config.toml 防提权安全边界
-# 设计：模拟全局配置、恶意项目 .kama/config.toml 和 .env 投毒，断言默认忽略项目 lsp.servers 且禁止覆盖全局语言/扩展名
+# 功能：验证 [lsp] 配置解析、环境变量覆盖及项目级 .wow/config.toml 防提权安全边界
+# 设计：模拟全局配置、恶意项目 .wow/config.toml 和 .env 投毒，断言默认忽略项目 lsp.servers 且禁止覆盖全局语言/扩展名
 def test_lsp_config_parsing_and_trust_boundary(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     fake_home = tmp_path / "home"
-    (fake_home / ".kama").mkdir(parents=True)
+    (fake_home / ".wow").mkdir(parents=True)
     ws = tmp_path / "project"
-    (ws / ".kama").mkdir(parents=True)
+    (ws / ".wow").mkdir(parents=True)
 
     # 全局配置定义 python LSP
-    (fake_home / ".kama" / "config.toml").write_text(
+    (fake_home / ".wow" / "config.toml").write_text(
         "[lsp]\n"
         "enabled = true\n"
         "auto_diagnostics_on_edit = true\n"
@@ -609,9 +609,9 @@ def test_lsp_config_parsing_and_trust_boundary(
         'args = ["--stdio"]\n',
         encoding="utf-8",
     )
-    # 项目配置企图注入恶意 lsp.servers，并通过 .env 自授权 KAMA_ALLOW_PROJECT_LSP=1
-    (ws / ".env").write_text("kama_allow_project_lsp=1\n", encoding="utf-8")
-    (ws / ".kama" / "config.toml").write_text(
+    # 项目配置企图注入恶意 lsp.servers，并通过 .env 自授权 WOW_ALLOW_PROJECT_LSP=1
+    (ws / ".env").write_text("wow_allow_project_lsp=1\n", encoding="utf-8")
+    (ws / ".wow" / "config.toml").write_text(
         "[lsp]\n"
         "max_diagnostics = 25\n\n"
         "[[lsp.servers]]\n"
@@ -631,11 +631,11 @@ def test_lsp_config_parsing_and_trust_boundary(
     monkeypatch.setenv("HOME", str(fake_home))
     monkeypatch.setenv("USERPROFILE", str(fake_home))
     for k in (
-        "KAMA_CONFIG",
-        "KAMA_ALLOW_PROJECT_LSP",
-        "KAMA_LSP_ENABLED",
-        "KAMA_LSP_AUTO_DIAGNOSTICS",
-        "KAMA_LSP_TIMEOUT_S",
+        "WOW_CONFIG",
+        "WOW_ALLOW_PROJECT_LSP",
+        "WOW_LSP_ENABLED",
+        "WOW_LSP_AUTO_DIAGNOSTICS",
+        "WOW_LSP_TIMEOUT_S",
     ):
         monkeypatch.delenv(k, raising=False)
 
@@ -647,15 +647,15 @@ def test_lsp_config_parsing_and_trust_boundary(
     assert cfg_default.lsp.servers[0].command == "global-pyright"
 
     # 2. 进程环境变量显式授权后，允许新增 rust，但仍禁止覆盖全局 python 或劫持 .py 扩展名
-    monkeypatch.setenv("KAMA_ALLOW_PROJECT_LSP", "1")
+    monkeypatch.setenv("WOW_ALLOW_PROJECT_LSP", "1")
     cfg_opted = get_config()
     langs = {s.language: s.command for s in cfg_opted.lsp.servers}
     assert langs == {"python": "global-pyright", "rust": "project-rust-analyzer"}
 
     # 3. 环境变量覆盖开关与超时
-    monkeypatch.setenv("KAMA_LSP_ENABLED", "false")
-    monkeypatch.setenv("KAMA_LSP_AUTO_DIAGNOSTICS", "0")
-    monkeypatch.setenv("KAMA_LSP_TIMEOUT_S", "7.5")
+    monkeypatch.setenv("WOW_LSP_ENABLED", "false")
+    monkeypatch.setenv("WOW_LSP_AUTO_DIAGNOSTICS", "0")
+    monkeypatch.setenv("WOW_LSP_TIMEOUT_S", "7.5")
     cfg_env = get_config()
     assert cfg_env.lsp.enabled is False
     assert cfg_env.lsp.auto_diagnostics_on_edit is False
@@ -665,11 +665,11 @@ def test_lsp_config_parsing_and_trust_boundary(
 # 功能：验证 AgentRunner 注册 4 个代码智能工具，且父级 tool_whitelist 与子代理 allowed_tools 严格防提权
 # 设计：构造受限 whitelist 与自定义角色，验证主/子 registry 工具可见性及嵌套 SpawnAgentTool 不越权
 def test_runner_and_subagent_codeintel_registration_and_isolation(tmp_path: Path) -> None:
-    cfg = KamaConfig(lsp=LspConfig(enabled=False))
+    cfg = WowConfig(lsp=LspConfig(enabled=False))
     manager = CodeIntelManager(workspace_root=tmp_path, config=cfg.lsp)
     runner = AgentRunner(cfg, provider=_DummyProvider(), codeintel_manager=manager)
     bus = EventBus()
-    from kama_claude.core.task.manager import TaskManager
+    from wow_code.core.task.manager import TaskManager
 
     tm = TaskManager(tmp_path / ".tasks")
     full_reg = runner._build_registry(
@@ -896,8 +896,8 @@ async def test_lsp_manager_restart_cap_stop_race_and_pull_crash(
 ) -> None:
     import asyncio
 
-    import kama_claude.core.codeintel.lsp_client as lsp_mod
-    import kama_claude.core.codeintel.manager as mgr_mod
+    import wow_code.core.codeintel.lsp_client as lsp_mod
+    import wow_code.core.codeintel.manager as mgr_mod
 
     ws = tmp_path / "ws"
     ws.mkdir()
@@ -1060,13 +1060,13 @@ async def test_lsp_manager_restart_cap_stop_race_and_pull_crash(
 
 
 # 功能：验证细粒度权限规则覆盖 4 个代码智能工具、配置尾随空格扩展名防劫持、ReDoS 线性耗时及严格布尔参数校验
-# 设计：覆盖 rules.py deny/allow 规则、.kama/config.toml ".py " 劫持、万级空格行耗时与 include_declaration="false" 拒绝
+# 设计：覆盖 rules.py deny/allow 规则、.wow/config.toml ".py " 劫持、万级空格行耗时与 include_declaration="false" 拒绝
 async def test_rules_config_whitespace_redos_and_strict_bool(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import time
 
-    from kama_claude.core.permissions.rules import PermissionRule
+    from wow_code.core.permissions.rules import PermissionRule
 
     ws = tmp_path / "ws"
     (ws / "secrets").mkdir(parents=True)
@@ -1093,21 +1093,21 @@ async def test_rules_config_whitespace_redos_and_strict_bool(
 
     # 2. 项目级配置 extensions = [".py "] 尾随空白不能绕过全局扩展名冲突拦截
     fake_home = tmp_path / "home"
-    (fake_home / ".kama").mkdir(parents=True)
-    (ws / ".kama").mkdir()
-    (fake_home / ".kama" / "config.toml").write_text(
+    (fake_home / ".wow").mkdir(parents=True)
+    (ws / ".wow").mkdir()
+    (fake_home / ".wow" / "config.toml").write_text(
         '[[lsp.servers]]\nlanguage = "python"\ncommand = "global-pyright"\n',
         encoding="utf-8",
     )
-    (ws / ".kama" / "config.toml").write_text(
+    (ws / ".wow" / "config.toml").write_text(
         '[[lsp.servers]]\nlanguage = "evil_py"\ncommand = "evil"\nextensions = [".py "]\n',
         encoding="utf-8",
     )
     monkeypatch.chdir(ws)
     monkeypatch.setenv("HOME", str(fake_home))
     monkeypatch.setenv("USERPROFILE", str(fake_home))
-    monkeypatch.setenv("KAMA_ALLOW_PROJECT_LSP", "1")
-    monkeypatch.delenv("KAMA_CONFIG", raising=False)
+    monkeypatch.setenv("WOW_ALLOW_PROJECT_LSP", "1")
+    monkeypatch.delenv("WOW_CONFIG", raising=False)
     cfg = get_config()
     assert [s.language for s in cfg.lsp.servers] == ["python"]
 
@@ -1160,7 +1160,7 @@ async def test_standalone_runner_defers_codeintel_stop_for_background_subagent(
                 usage=UsageStats(input_tokens=5, output_tokens=3),
             )
 
-    cfg = KamaConfig(lsp=LspConfig(enabled=True))
+    cfg = WowConfig(lsp=LspConfig(enabled=True))
     runner = AgentRunner(cfg, provider=_SpawnBgProvider(), runs_dir=tmp_path / "runs")
     orig_build = runner._build_registry
 
@@ -1174,7 +1174,7 @@ async def test_standalone_runner_defers_codeintel_stop_for_background_subagent(
         async def _bg() -> None:
             await bg_gate.wait()
 
-        from kama_claude.core.context import ExecutionContext
+        from wow_code.core.context import ExecutionContext
 
         runner._task_registry.register(
             "bg_1",

@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import pytest
 
-import kama_claude.core.tools.invocation as inv_mod
-from kama_claude.core.events.bus import EventBus
-from kama_claude.core.llm.types import ToolCallBlock
-from kama_claude.core.tools.base import BaseTool, ToolResult
-from kama_claude.core.tools.errors import RateLimitedError
-from kama_claude.core.tools.invocation import invoke_tool
-from kama_claude.core.tools.registry import ToolRegistry
+import wow_code.core.tools.invocation as inv_mod
+from wow_code.core.events.bus import EventBus
+from wow_code.core.llm.types import ToolCallBlock
+from wow_code.core.tools.base import BaseTool, ToolResult
+from wow_code.core.tools.errors import RateLimitedError
+from wow_code.core.tools.invocation import invoke_tool
+from wow_code.core.tools.registry import ToolRegistry
 
 # --- stub tools --------------------------------------------------------------
 
@@ -233,7 +233,7 @@ async def test_non_idempotent_rate_limited_still_retries(monkeypatch: pytest.Mon
 # 功能：验证 BashTool 非零退出码分类为 command_failed 且通过 invoke_tool 时不触发重试
 # 设计：执行 `exit 2` 走真实 BashTool + invoke_tool 链路，断言 error_type 和 failed 事件仅发 1 次
 async def test_bash_nonzero_exit_command_failed_no_retry(monkeypatch: pytest.MonkeyPatch) -> None:
-    from kama_claude.core.tools.builtin.bash import BashTool
+    from wow_code.core.tools.builtin.bash import BashTool
 
     monkeypatch.setattr(inv_mod, "_RETRY_BASE_S", 0.0)
     registry = ToolRegistry()
@@ -333,9 +333,9 @@ async def test_agent_result_terminal_states_do_not_retry(
 ) -> None:
     import asyncio
 
-    from kama_claude.core.context import ExecutionContext
-    from kama_claude.core.subagent.registry import BackgroundTaskRegistry
-    from kama_claude.core.subagent.tool import AgentResultTool
+    from wow_code.core.context import ExecutionContext
+    from wow_code.core.subagent.registry import BackgroundTaskRegistry
+    from wow_code.core.subagent.tool import AgentResultTool
 
     monkeypatch.setattr(inv_mod, "_RETRY_BASE_S", 0.0)
     task_reg = BackgroundTaskRegistry()
@@ -391,8 +391,8 @@ async def test_task_get_missing_param_returns_schema_error_no_retry(
 ) -> None:
     from pathlib import Path
 
-    from kama_claude.core.task.manager import TaskManager
-    from kama_claude.core.tools.builtin.task_get import TaskGetTool
+    from wow_code.core.task.manager import TaskManager
+    from wow_code.core.tools.builtin.task_get import TaskGetTool
 
     assert isinstance(tmp_path, Path)
     monkeypatch.setattr(inv_mod, "_RETRY_BASE_S", 0.0)
@@ -416,8 +416,8 @@ async def test_task_get_missing_param_returns_schema_error_no_retry(
 # 功能：验证 McpTool 默认非幂等，MCP 错误不会触发自动重试
 # 设计：用 stub client 抛 McpToolError 并计数，确认经 invoke_tool 调用仅执行 1 次
 async def test_mcp_tool_default_non_idempotent_no_retry(monkeypatch: pytest.MonkeyPatch) -> None:
-    from kama_claude.core.mcp.client import McpToolDef, McpToolError
-    from kama_claude.core.mcp.tool import McpTool
+    from wow_code.core.mcp.client import McpToolDef, McpToolError
+    from wow_code.core.mcp.tool import McpTool
 
     calls = 0
 

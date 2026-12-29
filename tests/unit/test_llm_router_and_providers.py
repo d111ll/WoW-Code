@@ -13,33 +13,33 @@ import httpx
 import pytest
 from pydantic import BaseModel
 
-from kama_claude.core.config import KamaConfig, LlmConfig, get_config
-from kama_claude.core.context import ExecutionContext
-from kama_claude.core.events.bus import EventBus
-from kama_claude.core.llm._retry import compute_retry_delay, parse_retry_after
-from kama_claude.core.llm.openai_provider import (
+from wow_code.core.config import LlmConfig, WowConfig, get_config
+from wow_code.core.context import ExecutionContext
+from wow_code.core.events.bus import EventBus
+from wow_code.core.llm._retry import compute_retry_delay, parse_retry_after
+from wow_code.core.llm.openai_provider import (
     OpenAIAPIStatusError,
     OpenAICompatibleProvider,
     _convert_messages,
     _infer_error_status,
 )
-from kama_claude.core.llm.pricing import context_window, default_fast_model, estimate_cost_usd
-from kama_claude.core.llm.provider import AnthropicProvider
-from kama_claude.core.llm.router import (
+from wow_code.core.llm.pricing import context_window, default_fast_model, estimate_cost_usd
+from wow_code.core.llm.provider import AnthropicProvider
+from wow_code.core.llm.router import (
     BudgetExceededError,
     CostTracker,
     ModelRouter,
     create_provider,
     resolve_provider_kind,
 )
-from kama_claude.core.llm.types import LlmResponse, ToolCallBlock, UsageStats
-from kama_claude.core.loop import AgentLoop
-from kama_claude.core.runner import AgentRunner
-from kama_claude.core.session.manager import SessionManager
-from kama_claude.core.session.store import SessionStore
-from kama_claude.core.subagent.registry import BackgroundTaskRegistry
-from kama_claude.core.subagent.tool import SpawnAgentTool
-from kama_claude.core.tools.registry import ToolRegistry
+from wow_code.core.llm.types import LlmResponse, ToolCallBlock, UsageStats
+from wow_code.core.loop import AgentLoop
+from wow_code.core.runner import AgentRunner
+from wow_code.core.session.manager import SessionManager
+from wow_code.core.session.store import SessionStore
+from wow_code.core.subagent.registry import BackgroundTaskRegistry
+from wow_code.core.subagent.tool import SpawnAgentTool
+from wow_code.core.tools.registry import ToolRegistry
 
 # --- helpers -----------------------------------------------------------------
 
@@ -868,13 +868,13 @@ def test_provider_kind_and_factory(monkeypatch: pytest.MonkeyPatch) -> None:
 # --- Config [llm] TOML + Env tests -------------------------------------------
 
 
-# 功能：验证 [llm] 新增配置项可通过 TOML 与 KAMA_LLM_* 环境变量正确加载，且非法值（含 nan/inf/bool）会被 SystemExit 拦截
+# 功能：验证 [llm] 新增配置项可通过 TOML 与 WOW_LLM_* 环境变量正确加载，且非法值（含 nan/inf/bool）会被 SystemExit 拦截
 # 设计：写入完整 [llm] TOML 并用环境变量覆盖其中部分字段，再测试非法 router、nan 预算与越界比例
 def test_llm_config_toml_env_and_validation(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    toml_path = tmp_path / "kama.toml"
+    toml_path = tmp_path / "wow.toml"
     toml_path.write_text(
         '[llm]\n'
         'default_model = "gpt-4o"\n'
@@ -887,15 +887,15 @@ def test_llm_config_toml_env_and_validation(
         encoding="utf-8",
     )
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("KAMA_CONFIG", str(toml_path))
+    monkeypatch.setenv("WOW_CONFIG", str(toml_path))
     for key in (
-        "KAMA_LLM_DEFAULT_MODEL",
-        "KAMA_LLM_ROUTER",
-        "KAMA_LLM_PROVIDER",
-        "KAMA_LLM_BASE_URL",
-        "KAMA_LLM_FAST_MODEL",
-        "KAMA_LLM_MAX_COST_USD",
-        "KAMA_LLM_BUDGET_DOWNGRADE_RATIO",
+        "WOW_LLM_DEFAULT_MODEL",
+        "WOW_LLM_ROUTER",
+        "WOW_LLM_PROVIDER",
+        "WOW_LLM_BASE_URL",
+        "WOW_LLM_FAST_MODEL",
+        "WOW_LLM_MAX_COST_USD",
+        "WOW_LLM_BUDGET_DOWNGRADE_RATIO",
     ):
         monkeypatch.delenv(key, raising=False)
 
@@ -908,24 +908,24 @@ def test_llm_config_toml_env_and_validation(
     assert cfg.llm.max_cost_usd == pytest.approx(2.5)
     assert cfg.llm.budget_downgrade_ratio == pytest.approx(0.8)
 
-    monkeypatch.setenv("KAMA_LLM_ROUTER", "rule_based")
-    monkeypatch.setenv("KAMA_LLM_MAX_COST_USD", "1.25")
-    monkeypatch.setenv("KAMA_LLM_PROVIDER", "deepseek")
+    monkeypatch.setenv("WOW_LLM_ROUTER", "rule_based")
+    monkeypatch.setenv("WOW_LLM_MAX_COST_USD", "1.25")
+    monkeypatch.setenv("WOW_LLM_PROVIDER", "deepseek")
     cfg2 = get_config()
     assert cfg2.llm.router == "rule_based"
     assert cfg2.llm.max_cost_usd == pytest.approx(1.25)
     assert cfg2.llm.provider == "openai"
 
-    monkeypatch.setenv("KAMA_LLM_PROVIDER", "claude")
+    monkeypatch.setenv("WOW_LLM_PROVIDER", "claude")
     assert get_config().llm.provider == "anthropic"
-    monkeypatch.delenv("KAMA_LLM_PROVIDER", raising=False)
+    monkeypatch.delenv("WOW_LLM_PROVIDER", raising=False)
 
-    monkeypatch.setenv("KAMA_LLM_MAX_COST_USD", "nan")
+    monkeypatch.setenv("WOW_LLM_MAX_COST_USD", "nan")
     with pytest.raises(SystemExit):
         get_config()
 
-    monkeypatch.setenv("KAMA_LLM_MAX_COST_USD", "1.0")
-    monkeypatch.setenv("KAMA_LLM_ROUTER", "invalid_mode")
+    monkeypatch.setenv("WOW_LLM_MAX_COST_USD", "1.0")
+    monkeypatch.setenv("WOW_LLM_ROUTER", "invalid_mode")
     with pytest.raises(SystemExit):
         get_config()
 
@@ -934,12 +934,12 @@ def test_llm_config_toml_env_and_validation(
 
 
 # 功能：验证 SpawnAgentTool 真正按 AgentProfile.model 通过 provider_factory 切换子代理模型，工厂异常时不崩溃父 run
-# 设计：在临时项目 .kama/agents/fast_scout.toml 配置独立模型名，断言 provider_factory 收到精确模型名且子循环调用该专属 provider；再注入报错工厂验证返回 subagent_failed
+# 设计：在临时项目 .wow/agents/fast_scout.toml 配置独立模型名，断言 provider_factory 收到精确模型名且子循环调用该专属 provider；再注入报错工厂验证返回 subagent_failed
 async def test_spawn_agent_uses_profile_model_and_handles_factory_error(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    agents_dir = tmp_path / ".kama" / "agents"
+    agents_dir = tmp_path / ".wow" / "agents"
     agents_dir.mkdir(parents=True)
     (agents_dir / "fast_scout.toml").write_text(
         '[agent]\n'
@@ -1017,7 +1017,7 @@ async def test_injected_model_router_honors_subagent_profile_model(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    agents_dir = tmp_path / ".kama" / "agents"
+    agents_dir = tmp_path / ".wow" / "agents"
     agents_dir.mkdir(parents=True)
     (agents_dir / "fast_scout.toml").write_text(
         '[agent]\n'
@@ -1079,7 +1079,7 @@ async def test_injected_model_router_honors_subagent_profile_model(
         provider_builder=_DispatchStub,
         max_cost_usd=1.0,
     )
-    cfg = KamaConfig()
+    cfg = WowConfig()
     cfg.llm.default_model = "claude-sonnet-4-6"
     cfg.llm.fast_model = "claude-haiku-4-5-20251001"
     runner = AgentRunner(cfg, provider=router, runs_dir=tmp_path / "runs")
@@ -1132,7 +1132,7 @@ async def test_session_manager_shares_cost_tracker_across_turns(tmp_path: Path) 
 
     bus.subscribe(_collect)
 
-    cfg = KamaConfig()
+    cfg = WowConfig()
     cfg.llm.router = "cost_budget"
     cfg.llm.default_model = "claude-sonnet-4-6"
     cfg.llm.fast_model = "claude-haiku-4-5-20251001"

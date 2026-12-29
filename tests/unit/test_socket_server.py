@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import socket
 
-from kama_claude.core.transport.socket_server import SocketServer
+from wow_code.core.transport.socket_server import SocketServer
 
 
 def _free_port() -> int:
@@ -49,8 +49,8 @@ async def test_no_broadcaster_server_starts_and_stops() -> None:
 # 功能：验证客户端断开时 SocketServer 触发 on_disconnect 回调并可联动取消挂起权限审批
 # 设计：接入真实 PermissionManager 与 CoreApp._on_client_disconnect 语义，验证客户端断开后挂起审批立即被拒绝而非等 60s 超时
 async def test_on_disconnect_cancels_pending_session_permissions() -> None:
-    from kama_claude.core.app import CoreApp
-    from kama_claude.core.permissions.manager import PermissionManager
+    from wow_code.core.app import CoreApp
+    from wow_code.core.permissions.manager import PermissionManager
 
     app = CoreApp()
     mgr = PermissionManager(timeout_s=30.0)

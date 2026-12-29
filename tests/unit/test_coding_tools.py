@@ -4,17 +4,17 @@ from pathlib import Path
 
 import pytest
 
-from kama_claude.core.config import KamaConfig
-from kama_claude.core.events.bus import EventBus
-from kama_claude.core.llm.types import LlmResponse, ToolCallBlock
-from kama_claude.core.permissions.policy import PermissionDecision, evaluate
-from kama_claude.core.runner import AgentRunner
-from kama_claude.core.session.model import Session
-from kama_claude.core.session.store import SessionStore
-from kama_claude.core.tools.builtin.edit_file import EditFileTool
-from kama_claude.core.tools.builtin.glob_files import GlobFilesTool
-from kama_claude.core.tools.builtin.grep_search import GrepSearchTool
-from kama_claude.core.tools.builtin.read_file import ReadFileTool
+from wow_code.core.config import WowConfig
+from wow_code.core.events.bus import EventBus
+from wow_code.core.llm.types import LlmResponse, ToolCallBlock
+from wow_code.core.permissions.policy import PermissionDecision, evaluate
+from wow_code.core.runner import AgentRunner
+from wow_code.core.session.model import Session
+from wow_code.core.session.store import SessionStore
+from wow_code.core.tools.builtin.edit_file import EditFileTool
+from wow_code.core.tools.builtin.glob_files import GlobFilesTool
+from wow_code.core.tools.builtin.grep_search import GrepSearchTool
+from wow_code.core.tools.builtin.read_file import ReadFileTool
 
 # ── edit_file ─────────────────────────────────────────────────────────────────
 
@@ -241,7 +241,7 @@ async def test_session_tasks_persist_across_turns(tmp_path: Path) -> None:
             seen_task_list.append(str(messages[-1]["content"]))
             return LlmResponse(stop_reason="end_turn", text="listed")
 
-    cfg = KamaConfig()
+    cfg = WowConfig()
     store.append_message(session.id, "user", "create task")
     await AgentRunner(cfg, provider=_Turn1Provider(), runs_dir=tmp_path / "runs").run_and_capture(
         "create task", run_id="r1", session=session, store=store
@@ -278,18 +278,18 @@ async def test_edit_file_preserves_line_endings_and_rejects_oversize(tmp_path: P
     assert res_big.is_error and res_big.error_type == "validation_error"
 
 
-# 功能：验证 glob_files 正确支持 src/**/test_*.py（0/1/2 层）、点文件模式（.env/.kama/*.toml）与全路径锚定
+# 功能：验证 glob_files 正确支持 src/**/test_*.py（0/1/2 层）、点文件模式（.env/.wow/*.toml）与全路径锚定
 # 设计：构造 0/1/2 层测试文件、干扰目录 other/src 与点文件，断言每种模式精确命中无漏报误报
 async def test_glob_files_multilevel_dotfiles_and_anchored(tmp_path: Path) -> None:
     (tmp_path / "src" / "a" / "b").mkdir(parents=True)
     (tmp_path / "other" / "src").mkdir(parents=True)
-    (tmp_path / ".kama").mkdir()
+    (tmp_path / ".wow").mkdir()
     (tmp_path / "src" / "test_root.py").write_text("", encoding="utf-8")
     (tmp_path / "src" / "a" / "test_one.py").write_text("", encoding="utf-8")
     (tmp_path / "src" / "a" / "b" / "test_two.py").write_text("", encoding="utf-8")
     (tmp_path / "other" / "src" / "test_other.py").write_text("", encoding="utf-8")
     (tmp_path / ".env").write_text("X=1\n", encoding="utf-8")
-    (tmp_path / ".kama" / "config.toml").write_text("", encoding="utf-8")
+    (tmp_path / ".wow" / "config.toml").write_text("", encoding="utf-8")
 
     tool = GlobFilesTool(workspace_root=tmp_path)
 
@@ -306,8 +306,8 @@ async def test_glob_files_multilevel_dotfiles_and_anchored(tmp_path: Path) -> No
     r_env = await tool.invoke({"pattern": ".env"})
     assert r_env.content.splitlines() == [".env"]
 
-    r_dotdir = await tool.invoke({"pattern": ".kama/*.toml"})
-    assert r_dotdir.content.splitlines() == [".kama/config.toml"]
+    r_dotdir = await tool.invoke({"pattern": ".wow/*.toml"})
+    assert r_dotdir.content.splitlines() == [".wow/config.toml"]
 
 
 # 功能：验证 grep_search 与 glob_files 遇到工作区内部目录环时不死循环、迅速正常返回
@@ -364,9 +364,9 @@ async def test_grep_and_glob_handle_intra_workspace_dir_cycle(
 async def test_task_manager_multi_instance_no_id_collision_and_subagent_shares_board(
     tmp_path: Path,
 ) -> None:
-    from kama_claude.core.subagent.registry import BackgroundTaskRegistry
-    from kama_claude.core.subagent.tool import SpawnAgentTool
-    from kama_claude.core.task.manager import TaskManager
+    from wow_code.core.subagent.registry import BackgroundTaskRegistry
+    from wow_code.core.subagent.tool import SpawnAgentTool
+    from wow_code.core.task.manager import TaskManager
 
     tasks_dir = tmp_path / ".tasks"
     tm1 = TaskManager(tasks_dir)

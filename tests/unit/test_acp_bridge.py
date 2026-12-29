@@ -10,17 +10,17 @@ from typing import Any
 
 import pytest
 
-from kama_claude.cli.commands.acp import _OVERSIZED_LINE, _start_bounded_stdin_reader
-from kama_claude.core.acp import (
+from wow_code.cli.commands.acp import _OVERSIZED_LINE, _start_bounded_stdin_reader
+from wow_code.core.acp import (
     ACP_PROTOCOL_VERSION,
     AcpBridge,
     classify_tool_kind,
     extract_acp_prompt_text,
     map_acp_permission_outcome,
     translate_history_to_acp_updates,
-    translate_kama_event_to_acp,
+    translate_wow_event_to_acp,
 )
-from kama_claude.core.acp.protocol import (
+from wow_code.core.acp.protocol import (
     ERR_INTERNAL,
     ERR_INVALID_PARAMS,
     ERR_INVALID_REQUEST,
@@ -28,15 +28,15 @@ from kama_claude.core.acp.protocol import (
     ERR_PARSE,
     ERR_SESSION_BUSY,
 )
-from kama_claude.core.bus.commands import (
+from wow_code.core.bus.commands import (
     EventSubscribeCommand,
     EventSubscribeResult,
     SessionCreateCommand,
     SessionCreateResult,
 )
-from kama_claude.core.transport.ipc_broadcaster import IpcEventBroadcaster
-from kama_claude.core.transport.socket_client import IpcError, SocketClient
-from kama_claude.core.transport.socket_server import SocketServer, get_connection_writer
+from wow_code.core.transport.ipc_broadcaster import IpcEventBroadcaster
+from wow_code.core.transport.socket_client import IpcError, SocketClient
+from wow_code.core.transport.socket_server import SocketServer, get_connection_writer
 
 
 # 内存模拟守护进程客户端，支持精确驱动并发事件推送、权限阻塞与取消交互
@@ -129,10 +129,10 @@ def test_acp_protocol_helpers_and_fail_closed_permissions() -> None:
     assert map_acp_permission_outcome("bad") == "deny_once"
 
     # 事件翻译与历史翻译
-    u_tok = translate_kama_event_to_acp({"type": "llm.token", "token": "hello"})
+    u_tok = translate_wow_event_to_acp({"type": "llm.token", "token": "hello"})
     assert u_tok is not None and u_tok["sessionUpdate"] == "agent_message_chunk"
-    assert translate_kama_event_to_acp({"type": "llm.token", "token": ""}) is None
-    u_fail = translate_kama_event_to_acp(
+    assert translate_wow_event_to_acp({"type": "llm.token", "token": ""}) is None
+    u_fail = translate_wow_event_to_acp(
         {"type": "tool.call_failed", "tool_use_id": "t1", "error_class": "timeout", "error_message": "boom"}
     )
     assert u_fail is not None and u_fail["status"] == "failed"

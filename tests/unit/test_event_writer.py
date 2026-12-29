@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from kama_claude.core.bus.events import RunFinishedEvent, RunStartedEvent
-from kama_claude.core.events.bus import EventBus
-from kama_claude.core.events.writer import EventWriter
+from wow_code.core.bus.events import RunFinishedEvent, RunStartedEvent
+from wow_code.core.events.bus import EventBus
+from wow_code.core.events.writer import EventWriter
 
 
 # 功能：验证 handle 后事件被正确序列化为单行 JSONL 写入磁盘
@@ -90,7 +90,7 @@ async def test_event_writer_oserror_is_logged(
     path = tmp_path / "events.jsonl"
     event = RunStartedEvent(run_id="r1", goal="g", ts="2026-05-11T00:00:00Z")
 
-    with caplog.at_level(logging.ERROR, logger="kama_claude.core.events.writer"):
+    with caplog.at_level(logging.ERROR, logger="wow_code.core.events.writer"):
         async with EventWriter(path) as writer:
             assert writer._file is not None
             writer._file.close()
@@ -113,7 +113,7 @@ async def test_event_writer_unsubscribes_on_exit(tmp_path: Path) -> None:
 # 功能：验证指定 run_id 时 EventWriter 仅写入本 run 及直接子 agent 生命周期事件，屏蔽其他 run 与无关会话事件
 # 设计：在同一 EventBus 上同时挂载 r1 和 r2 两个 writer，交叉发布多类事件并断言两个文件互不污染
 async def test_event_writer_filters_by_run_id_and_child_subagent(tmp_path: Path) -> None:
-    from kama_claude.core.bus.events import SessionCreatedEvent, SubagentStartedEvent
+    from wow_code.core.bus.events import SessionCreatedEvent, SubagentStartedEvent
 
     bus = EventBus()
     p1 = tmp_path / "r1.jsonl"

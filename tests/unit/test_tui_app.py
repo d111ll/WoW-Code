@@ -6,10 +6,10 @@ import pytest
 from rich.markdown import Markdown
 from textual.widget import Widget
 
-from kama_claude.tui.app import (
-    KamaTuiApp,
+from wow_code.tui.app import (
     LLMStreamBlock,
     ToolCallBlock,
+    WowTuiApp,
     _param_summary,
     _preview,
 )
@@ -34,7 +34,7 @@ def test_param_summary_prefers_key_fields() -> None:
 # 设计：monkey-patch _append 收集追加的 widgets，断言 token 追加到同一块；
 #       发送非 token 事件后新 block 被重置，下一个 token 开启新块
 def test_llm_tokens_accumulate_in_block() -> None:
-    app = KamaTuiApp("127.0.0.1", 9999)
+    app = WowTuiApp("127.0.0.1", 9999)
     appended: list[Widget] = []
     app._append = lambda w: appended.append(w)  # type: ignore[method-assign]
 
@@ -58,7 +58,7 @@ def test_llm_block_finalize_renders_markdown() -> None:
 # 功能：验证非 token 事件后 _current_llm 被重置，下一个 token 开启新块
 # 设计：插入 step.started 中断流，验证之前的 block 被 finalize，之后的 llm.token 创建新 LLMStreamBlock
 def test_llm_block_resets_after_non_token_event() -> None:
-    app = KamaTuiApp("127.0.0.1", 9999)
+    app = WowTuiApp("127.0.0.1", 9999)
     appended: list[Widget] = []
     app._append = lambda w: appended.append(w)  # type: ignore[method-assign]
 
@@ -74,7 +74,7 @@ def test_llm_block_resets_after_non_token_event() -> None:
 # 功能：验证 run.started 事件追加 Static widget 且包含 run_id 和 goal
 # 设计：monkey-patch _append，断言追加的 widget 的 renderable 包含关键字段
 def test_run_started_appends_widget_with_content() -> None:
-    app = KamaTuiApp("127.0.0.1", 9999)
+    app = WowTuiApp("127.0.0.1", 9999)
     appended: list[Widget] = []
     app._append = lambda w: appended.append(w)  # type: ignore[method-assign]
 
@@ -91,7 +91,7 @@ def test_run_started_appends_widget_with_content() -> None:
 # 功能：验证 run.finished success 追加包含 "completed" 的 widget
 # 设计：monkey-patch _append，检查 rendered 内容包含 completed 和 green
 def test_run_finished_success_shows_completed() -> None:
-    app = KamaTuiApp("127.0.0.1", 9999)
+    app = WowTuiApp("127.0.0.1", 9999)
     appended: list[Widget] = []
     app._append = lambda w: appended.append(w)  # type: ignore[method-assign]
 
@@ -107,7 +107,7 @@ def test_run_finished_success_shows_completed() -> None:
 # 功能：验证 run.finished failed 追加包含 "failed" 和 red 的 widget
 # 设计：与 success 对称，检查颜色标记差异
 def test_run_finished_failed_shows_red() -> None:
-    app = KamaTuiApp("127.0.0.1", 9999)
+    app = WowTuiApp("127.0.0.1", 9999)
     appended: list[Widget] = []
     app._append = lambda w: appended.append(w)  # type: ignore[method-assign]
 
@@ -124,7 +124,7 @@ def test_run_finished_failed_shows_red() -> None:
 # 功能：验证 tool.call_started 追加 ToolCallBlock，call_finished 更新其结果
 # 设计：直接调用 _handle_event 两次，通过 _pending_tool_blocks 验证状态流转
 def test_tool_call_started_and_finished() -> None:
-    app = KamaTuiApp("127.0.0.1", 9999)
+    app = WowTuiApp("127.0.0.1", 9999)
     appended: list[Widget] = []
     app._append = lambda w: appended.append(w)  # type: ignore[method-assign]
 
@@ -179,7 +179,7 @@ async def test_input_submit_appends_user_turn_and_disables_prompt() -> None:
         async def send_command(self, method: str, params: dict) -> dict:
             return {"run_id": "run-1"}
 
-    app = KamaTuiApp("127.0.0.1", 9999)
+    app = WowTuiApp("127.0.0.1", 9999)
     appended: list[Widget] = []
     app._append = lambda w: appended.append(w)  # type: ignore[method-assign]
     app._update_header = lambda state: None  # type: ignore[method-assign]
@@ -200,7 +200,7 @@ async def test_input_submit_appends_user_turn_and_disables_prompt() -> None:
 # 功能：验证未知事件类型不抛异常也不追加任何 widget
 # 设计：发送 type 为 unknown 的事件，断言 appended 为空
 def test_unknown_event_silently_ignored() -> None:
-    app = KamaTuiApp("127.0.0.1", 9999)
+    app = WowTuiApp("127.0.0.1", 9999)
     appended: list[Widget] = []
     app._append = lambda w: appended.append(w)  # type: ignore[method-assign]
 
@@ -230,7 +230,7 @@ async def test_tui_escapes_rich_markup_in_user_and_tool_text() -> None:
         async def send_command(self, method: str, params: dict) -> dict:
             return {"run_id": "r1"}
 
-    app = KamaTuiApp("127.0.0.1", 9999)
+    app = WowTuiApp("127.0.0.1", 9999)
     appended: list[Widget] = []
     app._append = lambda w: appended.append(w)  # type: ignore[method-assign]
     app._update_header = lambda state: None  # type: ignore[method-assign]
@@ -247,7 +247,7 @@ async def test_tui_escapes_rich_markup_in_user_and_tool_text() -> None:
 # 功能：验证不同 run_id 的并发 llm.token 不会混入同一个 LLMStreamBlock
 # 设计：交替发送 parent 与 child run_id 的 token，断言创建独立块并自动 finalize 前一块
 def test_llm_tokens_separated_by_run_id() -> None:
-    app = KamaTuiApp("127.0.0.1", 9999)
+    app = WowTuiApp("127.0.0.1", 9999)
     appended: list[Widget] = []
     app._append = lambda w: appended.append(w)  # type: ignore[method-assign]
 
@@ -265,7 +265,7 @@ def test_llm_tokens_separated_by_run_id() -> None:
 # 功能：验证多个并发权限请求按 FIFO 排队，一次仅挂载一个 PermissionSelect，且 busy 期间审批后不提前解锁输入框
 # 设计：连续发送两个 permission.requested，断言仅挂载第一个选择框；第一个决策后自动挂载第二个且输入框在 busy=True 时保持禁用
 async def test_concurrent_permissions_queued_and_respect_busy() -> None:
-    from kama_claude.tui.app import PermissionSelect
+    from wow_code.tui.app import PermissionSelect
 
     class _FakePrompt:
         # 初始化模拟输入框状态
@@ -289,7 +289,7 @@ async def test_concurrent_permissions_queued_and_respect_busy() -> None:
             self.calls.append((method, params))
             return {"ok": True}
 
-    app = KamaTuiApp("127.0.0.1", 9999)
+    app = WowTuiApp("127.0.0.1", 9999)
     mounted: list[PermissionSelect] = []
     fake_prompt = _FakePrompt()
     fake_client = _FakeClient()
@@ -354,7 +354,7 @@ async def test_compact_with_focus_and_ctx_bar_clamped() -> None:
             self.calls.append((method, params))
             return {"summary_tokens": 50, "saved_tokens": 500}
 
-    app = KamaTuiApp("127.0.0.1", 9999)
+    app = WowTuiApp("127.0.0.1", 9999)
     client = _FakeClient()
     app._client = client  # type: ignore[assignment]
     app._session_id = "s1"
@@ -393,9 +393,9 @@ def test_llm_stream_block_handles_brackets_without_markup_error() -> None:
 async def test_permission_decided_await_window_no_double_mount() -> None:
     import asyncio
 
-    from kama_claude.tui.app import PermissionSelect
+    from wow_code.tui.app import PermissionSelect
 
-    app = KamaTuiApp("127.0.0.1", 9999)
+    app = WowTuiApp("127.0.0.1", 9999)
     mounted: list[PermissionSelect] = []
     app._append = lambda w: None  # type: ignore[method-assign]
     app._mount_permission_select = lambda s: mounted.append(s)  # type: ignore[method-assign]
@@ -474,7 +474,7 @@ async def test_tui_cancel_sessions_and_resume_commands() -> None:
                 }
             return {}
 
-    app = KamaTuiApp("127.0.0.1", 9999)
+    app = WowTuiApp("127.0.0.1", 9999)
     client = _FakeClient()
     app._client = client  # type: ignore[assignment]
     app._session_id = "sess-cur"
@@ -513,7 +513,7 @@ async def test_tui_cancel_sessions_and_resume_commands() -> None:
 # 功能：验证权限弹框打开期间收到取消结束与 waiting_for_input 事件后，审批框被清除且输入框解锁
 # 设计：依次发送 permission.requested → run.finished(cancelled) → session.waiting_for_input，断言无残留控件且 prompt 可用
 def test_permission_dialog_cleared_and_prompt_unlocked_on_cancel() -> None:
-    from kama_claude.tui.app import PermissionSelect
+    from wow_code.tui.app import PermissionSelect
 
     class _FakePrompt:
         # 初始化输入框禁用状态
@@ -527,7 +527,7 @@ def test_permission_dialog_cleared_and_prompt_unlocked_on_cancel() -> None:
         def focus(self) -> None:
             self.focused = True
 
-    app = KamaTuiApp("127.0.0.1", 9999)
+    app = WowTuiApp("127.0.0.1", 9999)
     mounted: list[PermissionSelect] = []
     removed: list[str] = []
     fake_prompt = _FakePrompt()
@@ -610,7 +610,7 @@ async def test_tui_checkpoints_and_rewind_commands() -> None:
                 "conversation_restored": params["mode"] != "code",
             }
 
-    app = KamaTuiApp("127.0.0.1", 9999)
+    app = WowTuiApp("127.0.0.1", 9999)
     client = _FakeClient()
     appended: list[Widget] = []
     app._client = client  # type: ignore[assignment]
@@ -659,8 +659,8 @@ async def test_tui_checkpoints_and_rewind_commands() -> None:
 # 功能：验证 edit_file 与 write_file 权限审批在待审批态展示安全转义的着色 diff，并在决策后折叠回单行
 # 设计：分别测试 edit_file 替换、write_file 覆盖已有文件/新建文件/越界路径与超长截断，断言 Rich 转义、越界不读盘及折叠行为
 def test_permission_diff_preview_and_collapse(tmp_path: Path) -> None:
-    from kama_claude.tui._helpers import build_permission_diff_preview
-    from kama_claude.tui.app import PermissionBlock
+    from wow_code.tui._helpers import build_permission_diff_preview
+    from wow_code.tui.app import PermissionBlock
 
     existing = tmp_path / "demo.py"
     existing.write_text("x = 1\ny = 2\n", encoding="utf-8")
@@ -761,7 +761,7 @@ def test_permission_diff_preview_and_collapse(tmp_path: Path) -> None:
 # 功能：验证底部状态栏实时跟踪主模型、路由策略、上下文占用、缓存命中率与含子代理的累计费用，且 /resume 重置会话统计
 # 设计：依次发送 llm.model_selected、主代理与子代理 llm.usage（含 nan 异常费用防护），检查 _render_status_bar 与 _reset_session_metrics
 def test_tui_status_bar_tracks_model_cache_and_total_cost() -> None:
-    app = KamaTuiApp("127.0.0.1", 9999)
+    app = WowTuiApp("127.0.0.1", 9999)
     appended: list[Widget] = []
     app._append = lambda w: appended.append(w)  # type: ignore[method-assign]
 
@@ -835,7 +835,7 @@ def test_tui_status_bar_tracks_model_cache_and_total_cost() -> None:
     assert "cost:$0.0000" in reset_bar
 
     # 验证 nan/inf/负数 context_pct 与 format_cost_usd 绝不抛异常也不毒化状态栏
-    from kama_claude.tui._helpers import format_cost_usd
+    from wow_code.tui._helpers import format_cost_usd
 
     assert format_cost_usd(float("nan")) == "$0.0000"
     assert format_cost_usd(float("inf")) == "$0.0000"
@@ -861,7 +861,7 @@ def test_tui_status_bar_tracks_model_cache_and_total_cost() -> None:
 # 功能：验证子代理发布 context.compacted 事件时，绝不重置主会话 TUI 状态栏的 context_pct
 # 设计：先将主会话 context_pct 推至 0.65，再注册子代理并发送该子代理的 context.compacted，断言主会话进度仍为 65.0% 且输出子代理压缩提示
 def test_tui_subagent_compaction_does_not_reset_parent_context_pct() -> None:
-    app = KamaTuiApp("127.0.0.1", 9999)
+    app = WowTuiApp("127.0.0.1", 9999)
     appended: list[Widget] = []
     app._append = lambda w: appended.append(w)  # type: ignore[method-assign]
 
@@ -900,14 +900,14 @@ def test_tui_subagent_compaction_does_not_reset_parent_context_pct() -> None:
 # 功能：验证 @file 辅助函数正确提取查询（忽略邮箱）、跳过忽略目录并按相关性模糊排序，且特殊字符路径安全转义
 # 设计：测试 extract_at_file_query、scan_workspace_files、fuzzy_match_files 及 FileCompleteWidget 对含方括号路径的渲染
 def test_at_file_helpers_and_widget_escaping(tmp_path: Path) -> None:
-    from kama_claude.tui._helpers import (
+    from wow_code.tui._helpers import (
         extract_at_file_query,
         fuzzy_match_files,
         location_to_offset,
         offset_to_location,
         scan_workspace_files,
     )
-    from kama_claude.tui.app import FileCompleteWidget
+    from wow_code.tui.app import FileCompleteWidget
 
     # location_to_offset 与 offset_to_location 在末尾换行与空行场景下严格互逆
     for sample in ("hello\n", "a\n\nb\n", "single", ""):
@@ -942,19 +942,19 @@ def test_at_file_helpers_and_widget_escaping(tmp_path: Path) -> None:
 
 
 # 功能：在真实 Textual 无头事件循环中验证 ChatTextArea 的 ↑↓ 输入历史（含草稿保留、多行保护）与 @file 补全交互
-# 设计：启动 KamaTuiApp.run_test() 禁用后台 socket worker，驱动真实按键验证历史翻页不误弹斜杠框以及 Tab 完成 @file 替换
+# 设计：启动 WowTuiApp.run_test() 禁用后台 socket worker，驱动真实按键验证历史翻页不误弹斜杠框以及 Tab 完成 @file 替换
 async def test_tui_pilot_history_navigation_and_at_file_autocomplete(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from kama_claude.tui.app import ChatTextArea, FileCompleteWidget, SlashCompleteWidget
+    from wow_code.tui.app import ChatTextArea, FileCompleteWidget, SlashCompleteWidget
 
     (tmp_path / "src").mkdir()
     (tmp_path / "src" / "alpha_service.py").write_text("pass", encoding="utf-8")
     (tmp_path / "src" / "beta.py").write_text("pass", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
 
-    app = KamaTuiApp("127.0.0.1", 9999)
+    app = WowTuiApp("127.0.0.1", 9999)
     # 屏蔽真实网络连接，仅测试 TUI 控件交互
     async def _noop_socket() -> None:
         return None

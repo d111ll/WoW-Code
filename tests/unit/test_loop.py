@@ -5,12 +5,12 @@ import asyncio
 import pytest
 from pydantic import BaseModel
 
-from kama_claude.core.context import ExecutionContext
-from kama_claude.core.events.bus import EventBus
-from kama_claude.core.llm.types import LlmResponse, ToolCallBlock
-from kama_claude.core.loop import AgentLoop
-from kama_claude.core.tools.base import BaseTool, ToolResult
-from kama_claude.core.tools.registry import ToolRegistry
+from wow_code.core.context import ExecutionContext
+from wow_code.core.events.bus import EventBus
+from wow_code.core.llm.types import LlmResponse, ToolCallBlock
+from wow_code.core.loop import AgentLoop
+from wow_code.core.tools.base import BaseTool, ToolResult
+from wow_code.core.tools.registry import ToolRegistry
 
 # --- stubs -------------------------------------------------------------------
 
@@ -262,8 +262,8 @@ async def test_assistant_message_blocks_added_to_context() -> None:
 async def test_auto_compaction_sends_user_terminated_messages_to_next_step(tmp_path: object) -> None:
     from pathlib import Path
 
-    from kama_claude.core.compact.compactor import Compactor
-    from kama_claude.core.llm.types import UsageStats
+    from wow_code.core.compact.compactor import Compactor
+    from wow_code.core.llm.types import UsageStats
 
     assert isinstance(tmp_path, Path)
     seen_messages: list[list[dict[str, object]]] = []

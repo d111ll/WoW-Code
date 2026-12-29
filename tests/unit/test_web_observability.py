@@ -11,7 +11,7 @@ from typing import Any
 import httpx
 import pytest
 
-from kama_claude.core.bus.commands import (
+from wow_code.core.bus.commands import (
     EventSubscribeCommand,
     EventSubscribeResult,
     PermissionRespondCommand,
@@ -23,20 +23,20 @@ from kama_claude.core.bus.commands import (
     SessionListCommand,
     SessionListResult,
 )
-from kama_claude.core.bus.events import (
+from wow_code.core.bus.events import (
     LlmModelSelectedEvent,
     LlmUsageEvent,
     RunStartedEvent,
     StepStartedEvent,
 )
-from kama_claude.core.config import get_config
-from kama_claude.core.events.bus import EventBus
-from kama_claude.core.permissions.manager import PermissionManager
-from kama_claude.core.session.manager import SessionManager
-from kama_claude.core.session.store import SessionStore
-from kama_claude.core.transport.ipc_broadcaster import IpcEventBroadcaster
-from kama_claude.core.transport.socket_server import SocketServer, get_connection_writer
-from kama_claude.core.web import (
+from wow_code.core.config import get_config
+from wow_code.core.events.bus import EventBus
+from wow_code.core.permissions.manager import PermissionManager
+from wow_code.core.session.manager import SessionManager
+from wow_code.core.session.store import SessionStore
+from wow_code.core.transport.ipc_broadcaster import IpcEventBroadcaster
+from wow_code.core.transport.socket_server import SocketServer, get_connection_writer
+from wow_code.core.web import (
     DaemonRpcBackend,
     InProcessCoreBackend,
     TraceAnalytics,
@@ -527,7 +527,7 @@ async def test_web_http_api_live_backend_and_readonly_mode(tmp_path: Path) -> No
             assert home.headers["x-frame-options"] == "DENY"
             assert home.headers["x-content-type-options"] == "nosniff"
             assert "content-security-policy" in home.headers
-            assert "KamaClaude Trace Explorer" in home.text
+            assert "WoW-Code Trace Explorer" in home.text
             assert "innerHTML" not in render_dashboard_html()
 
             # 2. 健康检查
@@ -691,7 +691,7 @@ async def test_websocket_rfc6455_streaming_filtering_and_protocol_guards() -> No
 
 
 # 功能：验证 DNS Rebinding、CSWSH、跨站 POST、auth_token 鉴权、非回环自动只读与配置信任边界防护
-# 设计：构造伪造 Host/Origin/Sec-Fetch-Site 请求及恶意项目 .kama/config.toml/.env，验证全部安全边界生效
+# 设计：构造伪造 Host/Origin/Sec-Fetch-Site 请求及恶意项目 .wow/config.toml/.env，验证全部安全边界生效
 async def test_web_security_hardening_and_config_trust_boundary(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -759,29 +759,29 @@ async def test_web_security_hardening_and_config_trust_boundary(
     finally:
         await srv.stop()
 
-    # 3. 项目级 .kama/config.toml [web] 与 .env KAMA_WEB_* 均不得开放监听端口
+    # 3. 项目级 .wow/config.toml [web] 与 .env WOW_WEB_* 均不得开放监听端口
     fake_home = tmp_path / "home"
-    (fake_home / ".kama").mkdir(parents=True)
+    (fake_home / ".wow").mkdir(parents=True)
     ws = tmp_path / "proj"
-    (ws / ".kama").mkdir(parents=True)
-    (ws / ".kama" / "config.toml").write_text(
+    (ws / ".wow").mkdir(parents=True)
+    (ws / ".wow" / "config.toml").write_text(
         '[web]\nenabled = true\nhost = "0.0.0.0"\nport = 9999\n',
         encoding="utf-8",
     )
     (ws / ".env").write_text(
-        "kAmA_wEb_EnAbLeD=1\nKAMA_WEB_HOST=0.0.0.0\n",
+        "wOw_wEb_EnAbLeD=1\nWOW_WEB_HOST=0.0.0.0\n",
         encoding="utf-8",
     )
     monkeypatch.chdir(ws)
     monkeypatch.setenv("HOME", str(fake_home))
     monkeypatch.setenv("USERPROFILE", str(fake_home))
     for k in (
-        "KAMA_CONFIG",
-        "KAMA_WEB_ENABLED",
-        "KAMA_WEB_HOST",
-        "KAMA_WEB_PORT",
-        "KAMA_WEB_READ_ONLY",
-        "KAMA_WEB_AUTH_TOKEN",
+        "WOW_CONFIG",
+        "WOW_WEB_ENABLED",
+        "WOW_WEB_HOST",
+        "WOW_WEB_PORT",
+        "WOW_WEB_READ_ONLY",
+        "WOW_WEB_AUTH_TOKEN",
     ):
         monkeypatch.delenv(k, raising=False)
     cfg = get_config()
@@ -789,8 +789,8 @@ async def test_web_security_hardening_and_config_trust_boundary(
     assert cfg.web.host == "127.0.0.1"
     assert cfg.web.port == 7438
 
-    # 全局 ~/.kama/config.toml [web] 与进程环境变量正常生效
-    (fake_home / ".kama" / "config.toml").write_text(
+    # 全局 ~/.wow/config.toml [web] 与进程环境变量正常生效
+    (fake_home / ".wow" / "config.toml").write_text(
         '[web]\nenabled = true\nport = 8438\nread_only = true\n',
         encoding="utf-8",
     )
@@ -800,7 +800,7 @@ async def test_web_security_hardening_and_config_trust_boundary(
     assert cfg_global.web.read_only is True
 
 
-# 功能：验证独立 kama web 模式通过 DaemonRpcBackend 复用真实 kama-core TCP JSON-RPC 协议并实时桥接事件
+# 功能：验证独立 wow web 模式通过 DaemonRpcBackend 复用真实 wow-core TCP JSON-RPC 协议并实时桥接事件
 # 设计：拉起真实 SocketServer + IpcEventBroadcaster，挂载 DaemonRpcBackend 与 WebObservabilityServer 端到端验证
 async def test_daemon_rpc_backend_reuses_socket_server_protocol() -> None:
     bus = EventBus()
@@ -844,8 +844,8 @@ async def test_daemon_rpc_backend_reuses_socket_server_protocol() -> None:
 
     # 查询会话历史（不存在时抛业务 HandlerError，验证 DaemonRpcBackend 不会误断连）
     async def _on_history(params: dict[str, Any]) -> Any:
-        from kama_claude.core.bus.commands import SessionGetHistoryCommand, SessionGetHistoryResult
-        from kama_claude.core.bus.envelope import HandlerError
+        from wow_code.core.bus.commands import SessionGetHistoryCommand, SessionGetHistoryResult
+        from wow_code.core.bus.envelope import HandlerError
 
         cmd = SessionGetHistoryCommand.model_validate(params)
         if not any(s["id"] == cmd.session_id for s in created_sessions):
@@ -915,9 +915,9 @@ async def test_daemon_rpc_backend_reuses_socket_server_protocol() -> None:
 # 功能：验证带多个活跃 WebSocket 连接时 stop() 绝不死锁，且盘/内存双写事件去重零 2× 双计数
 # 设计：打开 8 条并发 WS 后立即限时 stop() 验证毫秒级退出；另起真实 TraceWriter+InProcessCoreBackend 验证不同顶层 ts 与 step=null 不重复计费
 async def test_web_stop_no_deadlock_and_live_disk_dedup_no_double_count(tmp_path: Path) -> None:
-    from kama_claude.core.bus.events import ToolCallFinishedEvent, ToolCallStartedEvent
-    from kama_claude.core.trace.record import TraceRecord
-    from kama_claude.core.trace.writer import TraceWriter
+    from wow_code.core.bus.events import ToolCallFinishedEvent, ToolCallStartedEvent
+    from wow_code.core.trace.record import TraceRecord
+    from wow_code.core.trace.writer import TraceWriter
 
     # 1. 存在多个活跃 WS 连接时 stop() 必须在 2 秒内干净退出（验证 Python 3.12 wait_closed 顺序）
     srv_ws = WebObservabilityServer(host="127.0.0.1", port=0)
@@ -1018,7 +1018,7 @@ async def test_web_stop_no_deadlock_and_live_disk_dedup_no_double_count(tmp_path
 # 功能：验证 HTTP 走私头拦截、跨端口本地 Origin 拦截、IPv6 同源兼容、WS 半包/保留 opcode/非法 UTF-8/run_filter 及守护进程断连 503
 # 设计：分别用原始 TCP 发送畸形 HTTP/WS 帧与中途关闭 SocketServer，覆盖 Round-1 全部安全与协议边界
 async def test_http_smuggling_cross_port_origin_ws_codes_and_rpc_disconnect() -> None:
-    from kama_claude.core.bus.events import SessionCreatedEvent, SubagentStartedEvent
+    from wow_code.core.bus.events import SessionCreatedEvent, SubagentStartedEvent
 
     bus = EventBus()
     backend = InProcessCoreBackend(bus=bus, sessions=None, permission_manager=None)
